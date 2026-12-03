@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIM01 | Simulated Business Activity for a SOC Baseline | Carlos Tiburcio</title>
+  <meta name="description" content="Eight personas in four departments running 17 scheduled tasks under least privilege, a seven-day Wazuh baseline window, and the evidence that every scheduled run happened.">
+  <meta name="theme-color" content="#0a1520">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="js/portfolio-projects.js"></script>
+  <script defer src="js/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap">
+    <section class="page-hero">
+      <a class="text-link" href="projects.html">← All projects</a>
+      <p class="eyebrow">LAB ENHANCEMENT / SIM01</p>
+      <h1>Simulated Business Activity for a SOC Baseline</h1>
+      <p class="lead">I gave my homelab a working company so its security monitoring has normal activity to learn from. Eight personas in four departments work on a schedule as their own accounts, and a seven-day window showed every department persona completing every scheduled run.</p>
+      <p><strong>Balcom Insurance</strong> is a fictional company I use to give the lab a realistic structure. All work shown here was completed in my personal homelab.</p>
+      <div class="actions">
+        <a class="button" href="assets/sim01.pdf">Read the full case study (PDF) ↗</a>
+        <a class="button secondary" href="assets/sim01.pdf" download>Download PDF</a>
+      </div>
+      <div class="supporting-label">Lab enhancement: the baseline for DET02</div>
+    </section>
+
+    <div class="metrics">
+      <div><strong>8</strong><span>Personas in 4 departments</span></div>
+      <div><strong>17</strong><span>Scheduled tasks on 4 workstations</span></div>
+      <div><strong>7 days</strong><span>Baseline window, Nov 25 to Dec 2</span></div>
+      <div><strong>115/115</strong><span>Department persona runs completed</span></div>
+    </div>
+
+    <nav class="toc" aria-label="Case study sections">
+      <a href="#overview">Problem</a><a href="#design">Design</a><a href="#validation">Fingerprints</a><a href="#window">The window</a><a href="#evidence">Evidence</a><a href="#lessons">Troubleshooting</a><a href="#outcome">Outcome</a>
+    </nav>
+
+    <section id="overview" class="case-section">
+      <p class="eyebrow">The problem</p>
+      <h2>A quiet lab has no normal</h2>
+      <p>A detection is only as good as its idea of normal. While planning DET02 (suspicious PowerShell), I needed to say what ordinary PowerShell looks like on my network, and the honest answer was almost nothing: the lab only comes alive when I am working in it. A baseline built from that would teach a rule that any activity is unusual.</p>
+      <p>So normal had to be designed and generated, not discovered. SIM01 is a company that does routine work on its own, as the right people, at believable times, including a few legitimate actions that look suspicious on purpose.</p>
+      <div class="note"><strong>Suspicious on purpose:</strong> IT's weekly maintenance runs as an encoded PowerShell command, IT checks other workstations remotely, and the IT evening shift works until 2 AM. A good detection must leave all three alone.</div>
+    </section>
+
+    <section id="design" class="case-section">
+      <p class="eyebrow">Design</p>
+      <h2>People first, least privilege always</h2>
+      <div class="architecture-flow" aria-label="Data path"><span>Persona or gMSA scheduled task</span><b>→</b><span>Workstation, FILE01, DC01</span><b>→</b><span>Sysmon, 4104, 4624</span><b>→</b><span>Wazuh baseline</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Department</th><th>Personas</th><th>Hours (Mon to Fri)</th><th>Work after hours</th></tr></thead>
+          <tbody>
+            <tr><td><strong>IT</strong></td><td>Ethan Cole, Maya Brooks</td><td>Day 9:00 to 17:00; evening 18:00 to 02:00</td><td>Normal</td></tr>
+            <tr><td><strong>HR</strong></td><td>Ava Morgan, Noah Foster</td><td>Morning 9:00 to 12:30; afternoon 12:30 to 17:00</td><td>Abnormal</td></tr>
+            <tr><td><strong>Sales</strong></td><td>Chloe Bennett, Lucas Reed</td><td>Morning and afternoon, as HR</td><td>Abnormal</td></tr>
+            <tr><td><strong>Marketing</strong></td><td>Liam Hayes, Sofia Turner</td><td>Morning and afternoon, as HR</td><td>Abnormal</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Personas run as themselves.</strong> Each persona's work is a scheduled task under their own domain account, so every event names the real person. Passwords are typed into a credential prompt and never appear in a command line or in the logs sent to Wazuh.</li>
+        <li><strong>IT jobs run as group managed service accounts.</strong> Active Directory rotates their passwords, and only computers in an allowed group can use them.</li>
+        <li><strong>No persona is an administrator.</strong> A Group Policy object per department grants only "Log on as a batch job"; IT's remote checks use Remote Management Users, not Administrators.</li>
+        <li><strong>The scripts are locked down.</strong> I found that every signed-in user could edit scripts that service accounts run on a schedule, a privilege escalation path, and removed that access.</li>
+        <li><strong>Timing varies.</strong> Each task starts at a random point in its persona's window and the departments are staggered.</li>
+      </ul>
+    </section>
+
+    <section id="validation" class="case-section">
+      <p class="eyebrow">Validation</p>
+      <h2>Every activity has a fingerprint in the logs</h2>
+      <p>I built HR end to end first, then copied the pattern to Sales, Marketing and IT. Every activity was checked on the machine, then in Wazuh.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Activity</th><th>Runs as</th><th>Sign-in (4624)</th><th>Other evidence</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Department file work</strong></td><td>The persona</td><td>Type 4 (batch)</td><td>Sysmon: cmd.exe running the batch file; a new file on the share</td></tr>
+            <tr><td><strong>Health check, HR export</strong></td><td>gMSA</td><td>Type 5 (service)</td><td>Sysmon: powershell.exe; script text in 4104</td></tr>
+            <tr><td><strong>IT inventory, AD lookup</strong></td><td>Ethan or Maya</td><td>Type 4</td><td>Sysmon: powershell.exe; 4104</td></tr>
+            <tr><td><strong>IT weekly maintenance</strong></td><td>Ethan</td><td>Type 4</td><td>Sysmon shows Base64; 4104 shows the decoded command</td></tr>
+            <tr><td><strong>IT remote check</strong></td><td>Ethan or Maya</td><td>Type 3 (Kerberos) on the target</td><td>Full script in 4104 on IT-PC01; wsmprovhost.exe on the target; no script text on the target</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="window" class="case-section">
+      <p class="eyebrow">The seven-day window</p>
+      <h2>Every department persona completed every scheduled run</h2>
+      <p>The window ran from Wednesday Nov 25 to Wednesday Dec 2, 2026, with the generator frozen. It averaged 420,585 events per day; the generator costs about 175 MB of index per day on top of the lab's background.</p>
+      <figure class="evidence-wide"><a href="assets/sim01/daily-events.png"><img src="assets/sim01/daily-events.png" alt="Bar chart of events per day during the window, about 408,000 to 434,000 per day, Thanksgiving highlighted" loading="lazy"></a><figcaption><strong>Steady volume.</strong> Thanksgiving was 3.2% below the Wednesday before. Most events are background noise, so quiet days barely show.</figcaption></figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Persona</th><th>Schedule per weekday</th><th>Expected</th><th>Observed</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ava Morgan, Chloe Bennett</strong></td><td>4 runs</td><td>20 each</td><td><strong>20 each</strong></td></tr>
+            <tr><td><strong>Noah Foster, Lucas Reed</strong></td><td>5 runs</td><td>25 each</td><td><strong>25 each</strong></td></tr>
+            <tr><td><strong>Sofia Turner</strong></td><td>3 runs</td><td>15</td><td><strong>15</strong></td></tr>
+            <tr><td><strong>Liam Hayes</strong></td><td>2 runs</td><td>10</td><td><strong>10</strong></td></tr>
+            <tr><td><strong>Ethan Cole, Maya Brooks (IT)</strong></td><td>Several tasks each</td><td>Not computed</td><td>36 and 35</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="evidence" class="case-section">
+      <p class="eyebrow">Selected evidence</p>
+      <h2>The screenshots that prove it</h2>
+      <div class="evidence-grid">
+        <figure class="evidence-wide"><a href="assets/sim01/persona-signins.png"><img src="assets/sim01/persona-signins.png" alt="Wazuh bar chart of batch sign-ins per persona during the window" loading="lazy"></a><figcaption><strong>All eight personas.</strong> 186 batch sign-ins in the window; the six department personas match their schedules run for run.</figcaption></figure>
+        <figure><a href="assets/sim01/encoded-sysmon.png"><img src="assets/sim01/encoded-sysmon.png" alt="Sysmon event with a Base64 command line run as HOMELAB\ecole" loading="lazy"></a><figcaption><strong>Encoded, as Sysmon sees it.</strong> The maintenance command line is unreadable Base64.</figcaption></figure>
+        <figure><a href="assets/sim01/encoded-4104.png"><img src="assets/sim01/encoded-4104.png" alt="PowerShell 4104 event showing the decoded maintenance command" loading="lazy"></a><figcaption><strong>Decoded by 4104.</strong> Script Block Logging records what actually ran.</figcaption></figure>
+        <figure><a href="assets/sim01/remote-wsmprovhost.png"><img src="assets/sim01/remote-wsmprovhost.png" alt="Sysmon on HR-PC01 showing wsmprovhost.exe running as HOMELAB\ecole" loading="lazy"></a><figcaption><strong>Remote PowerShell on the target.</strong> It runs inside wsmprovhost.exe, not powershell.exe.</figcaption></figure>
+        <figure><a href="assets/sim01/ava-week.png"><img src="assets/sim01/ava-week.png" alt="Wazuh histogram of one persona's sign-ins: four each weekday, none on the weekend" loading="lazy"></a><figcaption><strong>One persona's week.</strong> Four runs every weekday, Thanksgiving included, none on the weekend.</figcaption></figure>
+      </div>
+      <p class="evidence-more"><a class="text-link" href="assets/sim01.pdf">See all evidence in the PDF →</a></p>
+    </section>
+
+    <section id="lessons" class="case-section">
+      <p class="eyebrow">Troubleshooting</p>
+      <h2>What broke and how I worked it out</h2>
+      <details open><summary>"Access denied" came in layers</summary><p>IT's remote check reported success (result 0) while its log said "Access denied" on every target. Running each command separately showed remote WMI is limited to administrators; the Service Control Manager has its own list too; and a third approach reported 0 GB free because the disk object in a remote session has no free-space value. A .NET call fixed it, with no admin rights granted.</p></details>
+      <details><summary>"Invalid username or password" was a full heap</summary><p>After the window the Wazuh dashboard refused my password, yet the indexer accepted it directly and the disk was 53% full. The dashboard's log showed a circuit breaker: the indexer's 1 GB Java heap was full with 291 shards. I raised the heap to 4 GB; it settled at 33%.</p></details>
+      <details><summary>A missing day that was only late</summary><p>The Dec 1 index looked 20% short. The raw archive file, written before indexing, held a normal 425,328 events, and after the heap fix the index caught up to 425,327. Delayed, not lost.</p></details>
+      <details><summary>The disk would not last the window</summary><p>The Wazuh server was 82% full and would have hit the 85% watermark mid-window. I grew it layer by layer (virtual disk, partition, LVM, filesystem) to 87 GB rather than throttle the generator.</p></details>
+    </section>
+
+    <section id="outcome" class="case-section">
+      <p class="eyebrow">Outcome &amp; limits</p>
+      <h2>A complete, checkable week of normal for DET02</h2>
+      <p>DET02 will use this window to measure what normal PowerShell looks like here before writing any rule. Two lab improvements came out of SIM01: index retention on the Wazuh server and a constrained remote endpoint (JEA) for IT.</p>
+      <div class="note"><strong>Coverage boundary:</strong> the baseline is synthetic and more regular than people; it has no interactive sign-ins; three catalog rows were designed but not built; target-side script logging is incomplete for non-admin remote commands; and the freeze was procedural, not audited.</div>
+      <p class="lesson">A success code is not proof of work, and an error message points at the layer that reported the problem, not the one that caused it.</p>
+    </section>
+
+    <section class="contact">
+      <p class="eyebrow">Project outcome</p>
+      <h2>SIM01 is complete, and its window is the DET02 baseline.</h2>
+      <p>The PDF covers the design, the fingerprint of every activity, the sizing decision, the window results with per-persona counts, three troubleshooting cases and the coverage boundary.</p>
+      <div class="actions"><a class="button" href="assets/sim01.pdf">Read the full PDF ↗</a><a class="button secondary" href="projects.html">All projects →</a></div>
+    </section>
+  </main>
+
+  <footer data-site-footer></footer>
+</body>
+</html>

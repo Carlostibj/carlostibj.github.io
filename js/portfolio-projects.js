@@ -162,6 +162,20 @@ window.PORTFOLIO_PROJECTS = [
     thumb: "assets/remote01/management-network.png",
     featured: 0,
     published: true
+  },
+  {
+    id: "SIM01",
+    title: "Simulated Business Activity for a SOC Baseline",
+    domain: "supporting",
+    stage: "monitor",
+    summary: "Eight personas in four departments work on a schedule as their own accounts and managed service accounts, giving Wazuh a realistic week of normal activity to baseline before writing detections.",
+    proof: "8 personas · 17 scheduled tasks · 7-day window · 115/115 department runs",
+    skills: ["Active Directory", "Scheduled Tasks", "gMSA", "Wazuh", "Least Privilege"],
+    href: "project-sim01.html",
+    pdf: "assets/sim01.pdf",
+    thumb: "assets/sim01/daily-events.png",
+    featured: 0,
+    published: true
   }
 ];
 
